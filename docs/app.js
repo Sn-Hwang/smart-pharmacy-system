@@ -82,13 +82,89 @@
     const data = await res.json(); if (!data.length) throw new Error('Không tìm thấy địa chỉ. Hãy thử tên đường, phường hoặc thành phố cụ thể hơn.');
     const point={ latitude: Number(data[0].lat), longitude: Number(data[0].lon), label: data[0].display_name }; geocodeCache.set(key,point); return point;
   }
+  
+  const OVERPASS_SERVERS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter'
+  ];
+
   async function overpass(point, radius, signal) {
     const around = `["amenity"="pharmacy"](around:${radius},${point.latitude},${point.longitude})`;
     const query = `[out:json][timeout:25];(node${around};way${around};relation${around};);out center tags;`;
-    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' }, body: new URLSearchParams({ data: query }), signal });
-    if (!res.ok) throw new Error(`Overpass API trả HTTP ${res.status}`);
-    const data = await res.json(); return (data.elements || []).map(pharmacyFromOsm).filter(Boolean).map(p => ({ ...p, distance: haversine(point, p.point) })).sort((a,b) => a.distance-b.distance);
+
+    const errors = [];
+
+    for (const server of OVERPASS_SERVERS) {
+      if (signal.aborted) {
+        throw new DOMException('Request aborted', 'AbortError');
+      }
+
+      const controller = new AbortController();
+      const abortRequest = () => controller.abort();
+
+      signal.addEventListener('abort', abortRequest, { once: true });
+
+      const timeout = setTimeout(() => {
+        controller.abort();
+      }, 12000);
+
+      try {
+        const res = await fetch(server, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            Accept: 'application/json'
+          },
+          body: new URLSearchParams({ data: query }),
+          signal: controller.signal
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+
+        if (data.remark) {
+          throw new Error(`Overpass query error: ${data.remark}`);
+        }
+
+        if (!Array.isArray(data.elements)) {
+          throw new Error('Dữ liệu Overpass không hợp lệ');
+        }
+
+        return data.elements
+          .map(pharmacyFromOsm)
+          .filter(Boolean)
+          .map(p => ({
+            ...p,
+            distance: haversine(point, p.point)
+          }))
+          .sort((a, b) => a.distance - b.distance);
+
+      } catch (err) {
+        if (signal.aborted) {
+          throw new DOMException('Request aborted', 'AbortError');
+        }
+
+        errors.push(`${new URL(server).hostname}: ${err.message}`);
+
+        console.warn('[Smart Pharmacy] Overpass server failed:', {
+          server,
+          error: err.message
+        });
+
+      } finally {
+        clearTimeout(timeout);
+        signal.removeEventListener('abort', abortRequest);
+      }
+    }
+
+    throw new Error(
+      `Tất cả máy chủ bản đồ đều không khả dụng. ${errors.join(' | ')}`
+    );
   }
+
   function drawResults(items, point) {
     clearMarkers(); state.pharmacies = items;
     const root = $('[data-results]'); root.replaceChildren();
