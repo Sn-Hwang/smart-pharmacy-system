@@ -8,15 +8,33 @@ installStyles();
 const gate = document.querySelector('#authGate');
 gate.querySelector('.auth-footnote').remove();
 const dialogs = [...document.querySelectorAll('#createDemoOrderDialog, #demoOrderItemTemplate, #ownerCustomerHealthDialog')];
-document.body.innerHTML = `<main class="api-page hidden">
-<header><div><a href="../index.html">← Tìm nhà thuốc</a><h1>Thông tin nhà thuốc</h1></div><button id="logout" class="hidden">Đăng xuất</button></header>
+document.body.innerHTML = `<main class="api-page owner-page hidden">
+<header class="owner-bar">
+  <a class="portal-brand" href="../index.html" aria-label="Smart Pharmacy, trang chủ"><span aria-hidden="true">S</span><span>Smart <b>Pharmacy</b></span></a>
+  <button id="logout" class="hidden">Đăng xuất</button>
+</header>
+<h1>Thông tin nhà thuốc</h1>
 <p id="status" role="status"></p>
-<div id="workspace" class="hidden"><section><h2>Hồ sơ nhà thuốc</h2><p id="verification" class="notice"></p><button id="reload">Tải lại</button><form id="profileForm">
-<label>Tên nhà thuốc<input name="name" required maxlength="150"></label><label>Địa chỉ<input name="address" required maxlength="255"></label>
-<label>Quận / huyện<input name="district" maxlength="100"></label><label>Điện thoại liên hệ<input name="phone" type="tel" maxlength="20"></label>
-<label>Vĩ độ<input name="lat" type="number" step="any" min="-90" max="90" required></label><label>Kinh độ<input name="lng" type="number" step="any" min="-180" max="180" required></label>
-<label>Giờ mở cửa<input name="opening_time" type="time"></label><label>Giờ đóng cửa<input name="closing_time" type="time"></label>
-<small class="full">Để trống cả hai giờ nếu mở cửa cả ngày.</small><button type="submit">Gửi hồ sơ</button></form></section>
+<div id="workspace" class="hidden">
+<section class="owner-profile">
+  <div class="profile-heading">
+    <h2>Hồ sơ nhà thuốc</h2>
+    <span id="verification"></span>
+    <button id="reload" type="button">Tải lại</button>
+  </div>
+  <form id="profileForm">
+    <label>Tên nhà thuốc<input name="name" required maxlength="150" autocomplete="organization"></label>
+    <label>Điện thoại liên hệ<input name="phone" type="tel" maxlength="20" autocomplete="tel"></label>
+    <label>Địa chỉ<input name="address" required maxlength="255" autocomplete="street-address"></label>
+    <label>Quận / huyện<input name="district" maxlength="100"></label>
+    <label>Vĩ độ<input name="lat" type="number" step="any" min="-90" max="90" required placeholder="Ví dụ: 21.028"></label>
+    <label>Kinh độ<input name="lng" type="number" step="any" min="-180" max="180" required placeholder="Ví dụ: 105.834"></label>
+    <label>Giờ mở cửa<input name="opening_time" type="time"></label>
+    <label>Giờ đóng cửa<input name="closing_time" type="time"></label>
+    <small class="full">Để trống cả hai giờ nếu mở cửa cả ngày.</small>
+    <button class="full" type="submit">Gửi hồ sơ</button>
+  </form>
+</section>
 <section><h2>Tin nhắn khách hàng</h2><div id="inbox"></div></section>
 <section id="storeOrders" hidden></section>
 <section><h2>Lịch sử bán hàng</h2><button type="button" id="createDemoOrderButton">Tạo đơn hàng</button>
