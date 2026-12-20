@@ -27,3 +27,24 @@ test('parallel 401 responses rotate a refresh token once and retry with the new 
     assert.equal(client.getSession().user.role, 'CUSTOMER');
   } finally { global.fetch = originalFetch; delete global.window; delete global.sessionStorage; }
 });
+
+test('missing configuration and offline servers never create a local account', async () => {
+  const originalFetch = global.fetch;
+  const source = fs.readFileSync(require.resolve('../../docs/api-client.js'), 'utf8');
+  let calls = 0;
+  global.sessionStorage = { getItem: () => null, setItem: () => assert.fail('unexpected session') };
+  global.fetch = async () => { calls++; throw new TypeError('offline'); };
+  try {
+    for (const apiBaseUrl of [null, '']) {
+      global.window = { SMART_PHARMACY_CONFIG: { apiBaseUrl } };
+      const client = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}#offline-${apiBaseUrl}`);
+      await assert.rejects(client.signIn('user@example.org', 'test-only', { register: true, role: 'CUSTOMER' }),
+        apiBaseUrl === null ? /Chưa kết nối máy chủ/ : /Không kết nối được máy chủ/);
+      assert.equal(calls, apiBaseUrl === null ? 0 : 1);
+    }
+  } finally {
+    global.fetch = originalFetch;
+    delete global.window;
+    delete global.sessionStorage;
+  }
+});

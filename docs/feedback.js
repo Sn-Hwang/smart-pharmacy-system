@@ -1,6 +1,6 @@
-import { saveFeedback } from '../order-service.js';
+import { apiRequest } from './api-client.js';
 
-export function installDemoFeedback(button, dialog, role, getEmail) {
+export function installFeedback(button, dialog) {
   const form = dialog.querySelector('form');
   const status = dialog.querySelector('[role="status"]');
   button.onclick = () => {
@@ -12,7 +12,7 @@ export function installDemoFeedback(button, dialog, role, getEmail) {
   form.onsubmit = async event => {
     event.preventDefault();
     try {
-      await saveFeedback(role, getEmail(), form.elements.body.value);
+      await apiRequest('/api/care/feedback', { method: 'POST', body: { body: form.elements.body.value } });
       form.reset();
       status.textContent = 'Đã gửi phản hồi đến quản trị viên.';
     } catch (error) {

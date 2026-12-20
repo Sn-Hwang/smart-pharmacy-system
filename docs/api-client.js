@@ -1,6 +1,5 @@
 const configured = window.SMART_PHARMACY_CONFIG?.apiBaseUrl;
-export const apiEnabled = typeof configured === 'string';
-const base = apiEnabled ? configured.replace(/\/$/, '') : '';
+const base = typeof configured === 'string' ? configured.replace(/\/$/, '') : '';
 if (base && !/^https:\/\//i.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(base)) {
   throw new Error('Backend URL must use HTTPS (HTTP is allowed for localhost).');
 }
@@ -16,13 +15,24 @@ export function saveSession(data) {
   return session;
 }
 async function send(path, { method = 'GET', body, token, signal, headers = {} } = {}) {
+  if (typeof configured !== 'string') {
+    throw new Error('Chưa kết nối máy chủ Smart Pharmacy. Vui lòng mở trang do máy chủ cung cấp.');
+  }
   const response = await fetch(`${base}${path}`, {
     method, cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
     headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     ...(body !== undefined ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
+  }).catch(error => {
+    if (signal?.aborted) throw error;
+    throw new Error('Không kết nối được máy chủ Smart Pharmacy. Vui lòng thử lại.', { cause: error });
   });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (response.status !== 204 && data === null) {
+    const error = new Error('Không nhận được phản hồi từ API Smart Pharmacy. Hãy kiểm tra kết nối máy chủ.');
+    error.status = response.status;
+    throw error;
+  }
   if (!response.ok) {
     const error = new Error(data?.message || data?.error || `Yêu cầu thất bại (${response.status}).`);
     error.status = response.status; error.details = data?.details;

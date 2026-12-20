@@ -55,8 +55,7 @@ export function setupCustomerOrdering() {
     <div id="apiStoreResults" class="api-store-grid"></div>
     <section id="apiStorefront" class="api-storefront hidden"></section>
     <section id="apiCartPanel" class="api-cart-panel hidden"></section>`;
-  const historyNote = document.querySelector('.customer-demo-note');
-  (historyNote || document.querySelector('#customerOrderHistory')?.parentElement)?.before(panel);
+  document.querySelector('#customerOrderHistory').parentElement.before(panel);
   const status = panel.querySelector('#apiOrderStatus');
   const storeResults = panel.querySelector('#apiStoreResults');
   const storefront = panel.querySelector('#apiStorefront');

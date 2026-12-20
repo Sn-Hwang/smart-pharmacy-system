@@ -2,11 +2,10 @@ import { installStoreOrders } from './store-orders.js';
 import { apiRequest, getSession, signIn, signOut } from '../api-client.js';
 import { escapeHtml as esc, installStyles, submitForm } from '../api-ui.js';
 import { mountMessaging } from '../messaging.js';
-import { installDemoOrderDialog } from './demo-order-dialog.js';
+import { installOrderDialog } from './order-dialog.js';
 import { syncOrders } from '../care-client.js';
 installStyles();
 const gate = document.querySelector('#authGate');
-gate.querySelector('.auth-footnote').remove();
 const dialogs = [...document.querySelectorAll('#createDemoOrderDialog, #demoOrderItemTemplate, #ownerCustomerHealthDialog')];
 document.body.innerHTML = `<main class="api-page owner-page hidden">
 <header class="owner-bar">
@@ -43,7 +42,6 @@ document.body.innerHTML = `<main class="api-page owner-page hidden">
 <button type="submit">Gửi phản hồi</button></form></section></div></main>`;
 document.body.prepend(gate);
 document.body.append(...dialogs);
-document.querySelector('label[for="demoOrderCustomerEmail"]').textContent = 'Email tài khoản khách hàng';
 const $ = selector => document.querySelector(selector); const status = $('#status'); let pharmacy;
 const authForm = $('#ownerAuthForm');
 const authMessage = $('#authMessage');
@@ -84,7 +82,7 @@ authForm.onsubmit = event => submitForm(event, async values => {
   await openWorkspace();
 }, authMessage);
 const loadStore = installStoreOrders($('#storeOrders'), status);
-const historyView = installDemoOrderDialog({
+const historyView = installOrderDialog({
   getOwnerEmail: () => getSession()?.user?.email,
   getPharmacy: () => pharmacy,
   onConfirmed: () => historyView(),
