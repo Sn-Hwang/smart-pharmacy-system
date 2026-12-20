@@ -6,7 +6,7 @@ Smart Pharmacy kết nối khách hàng với nhà thuốc. Khách có thể tì
 
 Cả ba giao diện sử dụng API Node.js và MySQL. Không có tài khoản mặc định. Khách hàng đăng ký trong **Hồ sơ**, chủ nhà thuốc đăng ký tại `/pharmacy/`. Từ thư mục `backend`, chạy `npm run create-admin` để tạo quản trị viên đầu tiên rồi thiết lập MFA tại `/admin/`.
 
-Mở ứng dụng từ máy chủ Node. Nếu lưu trữ giao diện riêng, đặt `apiBaseUrl` trong `docs/runtime-config.js` thành origin HTTPS của backend và thêm origin giao diện vào `CORS_ORIGINS`. Khi thiếu cấu hình, trang tĩnh chỉ hỗ trợ tra cứu công khai. Dữ liệu cục bộ cũ không được nhập tự động.
+Mở ứng dụng từ máy chủ Node. Nếu lưu trữ giao diện riêng, đặt `apiBaseUrl` trong `docs/runtime-config.js` thành origin HTTPS của backend và thêm origin giao diện vào `CORS_ORIGINS`. Nếu dùng reverse proxy cùng tên miền, chuyển tiếp cả /api/health và các đường dẫn /api/ tới Node. Khi chưa đặt apiBaseUrl, ứng dụng kiểm tra trạng thái ready trước khi gửi thông tin đăng nhập. GitHub Pages cần cấu hình API HTTPS riêng. Dữ liệu cục bộ cũ không được nhập tự động.
 
 Khi triển khai, dùng cơ sở dữ liệu riêng, HTTPS, khóa bí mật riêng, sao lưu định kỳ và kiểm tra cấu hình production trong [hướng dẫn Auth](backend/auth/README.md). Không dùng cơ sở dữ liệu kiểm thử cho người dùng thật.
 
@@ -27,7 +27,7 @@ Mở [ứng dụng](http://localhost:3000/) và [kiểm tra API](http://localhos
 
 - **Tài khoản và hồ sơ.** Trên trang khách, mở **Hồ sơ → Đăng nhập / Đăng ký**. Bản chạy qua Node lưu hồ sơ vào MySQL. Các tài khoản và dữ liệu demo cũ trên trình duyệt không tự chuyển sang máy chủ. Dùng tài khoản thử nghiệm và dữ liệu giả khi phát triển.
 - **Nhà thuốc.** Đăng ký tại `/pharmacy/`, gửi hồ sơ và chờ quản trị viên duyệt tại `/admin/`. Dùng các phiên trình duyệt riêng cho từng vai trò. Sau khi được duyệt, bấm **Tải lại** để quản lý kho, nhận tin nhắn và lập đơn.
-- **Bản đồ.** Tìm theo vị trí, tọa độ, tên thành phố, tên nhà thuốc hoặc địa chỉ. Kết quả kết hợp nhà thuốc đã duyệt với danh mục OpenStreetMap có ghi ngày cập nhật. Thư viện Leaflet được phục vụ cùng ứng dụng. Nền bản đồ trực tuyến cần `tile.openstreetmap.org`, tra địa chỉ ngoài danh mục cần `nominatim.openstreetmap.org`, chỉ đường cần `router.project-osrm.org`. Trình duyệt cần gửi nguồn trang khi tải ô bản đồ.
+- **Bản đồ.** Thu phóng bằng con lăn, hai ngón tay hoặc nút +/−. Tìm theo vị trí, tọa độ, tên thành phố, tên nhà thuốc hoặc địa chỉ. Kết quả kết hợp nhà thuốc đã duyệt với danh mục OpenStreetMap có ghi ngày cập nhật. Thư viện Leaflet được phục vụ cùng ứng dụng. Nền bản đồ trực tuyến cần `tile.openstreetmap.org`, tra địa chỉ ngoài danh mục cần `nominatim.openstreetmap.org`, chỉ đường cần `router.project-osrm.org`. Trình duyệt cần gửi nguồn trang khi tải ô bản đồ.
 - **Tin nhắn.** Khách có thể gửi văn bản và ảnh tối đa 2 MB cho nhà thuốc đã liên kết và được duyệt. Sau khi khách gửi tin, chủ nhà thuốc đó có thể xem tiền sử bệnh và dị ứng của khách trong hội thoại.
 - **Đặt hàng.** Khách có thể tự đặt hàng từ kho ở **Hồ sơ → Đơn & hóa đơn**. Nhà thuốc cũng có thể lập đơn theo email khách. Khách xác nhận trước khi chủ nhà thuốc phát hành hóa đơn. Hóa đơn được lưu dưới dạng đơn đã phát hành với giá và thuế tại thời điểm lập. Đây là bản ghi nội bộ, không thay thế hóa đơn thuế.
 - **Phản ánh.** Khách và chủ nhà thuốc gửi phản hồi cho quản trị viên. Quản trị viên xem, đánh dấu đã xử lý hoặc mở lại trên trang quản trị.

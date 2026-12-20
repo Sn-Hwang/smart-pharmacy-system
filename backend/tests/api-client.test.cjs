@@ -48,3 +48,33 @@ test('missing configuration and offline servers never create a local account', a
     delete global.sessionStorage;
   }
 });
+
+test('static reverse proxy checks health before login and retries after recovery', async () => {
+  const originalFetch = global.fetch;
+  const source = fs.readFileSync(require.resolve('../../docs/api-client.js'), 'utf8');
+  global.window = { location: new URL('https://pharmacy.example'), SMART_PHARMACY_CONFIG: { apiBaseUrl: null } };
+  global.sessionStorage = { getItem: () => null };
+  const requests = [];
+  global.fetch = async (url, options) => {
+    requests.push(url);
+    if (url === '/api/health') {
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.body, undefined);
+      return requests.length === 1 ? new Response('offline', { status: 503 })
+        : Response.json({ success: true, status: 'ready' });
+    }
+    return Response.json({ data: { mfaEnrollmentRequired: true } });
+  };
+  try {
+    const client = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}#proxy`);
+    const login = () => client.signIn('user@example.org', 'test-only');
+    await assert.rejects(login(), /chưa sẵn sàng/);
+    assert.deepEqual(requests, ['/api/health']);
+    await login();
+    assert.deepEqual(requests, ['/api/health', '/api/health', '/api/v1/auth/login']);
+  } finally {
+    global.fetch = originalFetch;
+    delete global.window;
+    delete global.sessionStorage;
+  }
+});

@@ -5,6 +5,30 @@ if (base && !/^https:\/\//i.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:
 }
 const sessionKey = 'smartPharmacyApiSession_v1';
 let refreshing;
+let sameOriginReady;
+
+async function checkBackend() {
+  if (typeof configured === 'string') return;
+  const host = window.location?.hostname;
+  if (!host || host.endsWith('.github.io') || window.location.protocol === 'file:') {
+    throw new Error('Chưa kết nối máy chủ. Trang tĩnh chỉ hỗ trợ tìm kiếm. Quản trị viên cần cấu hình địa chỉ API trong runtime-config.js.');
+  }
+  // A reverse proxy may serve static files and forward /api to Node.
+  // Probe without credentials before submitting any sensitive form.
+  sameOriginReady ??= fetch('/api/health', {
+    credentials: 'omit', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000)
+  }).then(async response => {
+    const health = response.ok && await response.json();
+    if (!health?.success || health.status !== 'ready') throw new Error('API unavailable');
+  }).catch(() => {
+    sameOriginReady = undefined;
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(host);
+    throw new Error(local
+      ? 'Chưa kết nối máy chủ. Hãy chạy npm start trong thư mục backend rồi mở http://localhost:3000.'
+      : 'Máy chủ Smart Pharmacy chưa sẵn sàng. Vui lòng thử lại hoặc liên hệ quản trị viên.');
+  });
+  await sameOriginReady;
+}
 export function getSession() {
   try { return JSON.parse(sessionStorage.getItem(sessionKey) || 'null'); } catch { return null; }
 }
@@ -15,9 +39,7 @@ export function saveSession(data) {
   return session;
 }
 async function send(path, { method = 'GET', body, token, signal, headers = {} } = {}) {
-  if (typeof configured !== 'string') {
-    throw new Error('Chưa kết nối máy chủ Smart Pharmacy. Vui lòng mở trang do máy chủ cung cấp.');
-  }
+  await checkBackend();
   const response = await fetch(`${base}${path}`, {
     method, cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
     headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),

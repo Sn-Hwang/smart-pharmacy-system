@@ -89,14 +89,26 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
       setStatus('[data-map-status]', 'Thư viện bản đồ chưa tải được.');
       return null;
     }
-    state.map = L.map(root, { scrollWheelZoom: false }).setView([16.2, 106.2], 5);
-    $('[data-map-help]').textContent = 'Chạm hoặc nhấn vào bản đồ để chọn điểm tìm kiếm.';
+    state.map = L.map(root, {
+      scrollWheelZoom: true, touchZoom: true, zoomControl: false, minZoom: 2, maxZoom: 19
+    }).setView([16.2, 106.2], 5);
+    L.control.zoom({ zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ' }).addTo(state.map);
+    $('[data-map-help]').textContent = 'Cuộn chuột, dùng hai ngón hoặc nút +/− để thu phóng. Chạm để tìm gần đây.';
     const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { referrerPolicy: 'strict-origin-when-cross-origin', maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(state.map);
     tiles.on('tileerror', () => {
       state.tileError = true;
       $('[data-map-help]').textContent = 'Không tải được một số ô bản đồ. Bạn vẫn có thể dùng danh sách kết quả.';
     });
-    state.map.on('click', e => { setCenter({ latitude: e.latlng.lat, longitude: e.latlng.lng }, true); runSearch('', state.center); });
+    // A double click should zoom without starting a search that resets the bounds.
+    let pickTimer;
+    state.map.on('click', ({ latlng }) => {
+      clearTimeout(pickTimer);
+      pickTimer = setTimeout(() => {
+        setCenter({ latitude: latlng.lat, longitude: latlng.lng }, true);
+        runSearch('', state.center);
+      }, 300);
+    });
+    state.map.on('dblclick zoomstart dragstart', () => clearTimeout(pickTimer));
     return state.map;
   }
   function setCenter(point, zoom = false) {
