@@ -2,17 +2,25 @@ import { apiRequest, getSession, signIn, signOut, allPages } from '../api-client
 import { escapeHtml as esc, installStyles, submitForm } from '../api-ui.js';
 import { openPharmacyDetails } from './pharmacy-details.js';
 installStyles();
-document.body.innerHTML = `<main class="api-page">
+const loginScreen = document.querySelector('#loginScreen');
+const login = loginScreen.querySelector('#loginForm');
+loginScreen.querySelector('#adminEmail').name = 'email';
+loginScreen.querySelector('#adminPassword').name = 'password';
+login.querySelector('button').insertAdjacentHTML('beforebegin', `
+  <label>Mã xác thực<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+    placeholder="Mã 6 chữ số" autocomplete="one-time-code" aria-describedby="totpHint"></label>`);
+loginScreen.querySelector('.demo-note').outerHTML = `
+  <p class="demo-note" id="totpHint">Lần đầu đăng nhập, để trống mã xác thực để thiết lập MFA.</p>
+  <form id="mfaForm" class="hidden">
+    <h2>Thiết lập ứng dụng xác thực</h2>
+    <p class="muted">Thêm tài khoản bằng khóa sau trong ứng dụng Authenticator, rồi nhập mã 6 chữ số.</p>
+    <code id="mfaSecret"></code>
+    <label>Mã xác thực<input name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
+    <button class="button primary full" type="submit">Xác nhận MFA</button>
+  </form>`;
+document.body.innerHTML = `<main class="api-page hidden">
 <header><div><a href="../index.html">← Trang khách hàng</a><h1>Quản trị hệ thống</h1></div><button id="logout" class="hidden">Đăng xuất</button></header>
 <p id="status" role="status"></p>
-<section id="auth"><h2>Đăng nhập quản trị</h2><form id="loginForm">
-<label>Email<input name="email" type="email" required autocomplete="username"></label>
-<label>Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label>
-<label>Mã xác thực<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"><small>Để trống khi thiết lập MFA lần đầu.</small></label>
-<button type="submit">Đăng nhập</button></form>
-<div id="mfa" class="hidden"><h3>Thiết lập ứng dụng xác thực</h3>
-<p>Thêm tài khoản bằng khóa sau trong ứng dụng Authenticator, rồi nhập mã 6 chữ số.</p>
-<code id="mfaSecret"></code><form id="mfaForm"><label>Mã xác thực<input name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Xác nhận MFA</button></form></div></section>
 <div id="workspace" class="hidden"><button id="reload">Tải lại dữ liệu</button><p id="stats"></p>
 <section><h2>Hồ sơ nhà thuốc</h2><div id="stores"></div></section>
 <section><h2>Tài khoản</h2><div id="accounts"></div></section>
@@ -22,7 +30,10 @@ document.body.innerHTML = `<main class="api-page">
 <label>Dạng bào chế<input name="dosage_form" maxlength="50"></label><label>Nhóm thuốc<input name="category" maxlength="80"></label>
 <label>Đơn vị<input name="unit" maxlength="30"></label><label>Loại thuốc<select name="is_prescription"><option value="0">Không kê đơn</option><option value="1">Kê đơn</option></select></label>
 <button type="submit">Lưu thuốc</button><button type="reset">Hủy chỉnh sửa</button></form><div id="medicines"></div></section>
+<section><h2>Phản ánh và phản hồi</h2><div id="feedback"></div></section>
 </div></main>`;
+document.body.prepend(loginScreen);
+const message = loginScreen.querySelector("#loginError");
 const $ = selector => document.querySelector(selector), status = $('#status');
 let enrollmentToken, medicines = [], pharmacies = [];
 $('#loginForm').onsubmit = event => submitForm(event, async values => {
@@ -31,24 +42,44 @@ $('#loginForm').onsubmit = event => submitForm(event, async values => {
     enrollmentToken = data.enrollmentToken;
     const setup = await apiRequest('/api/v1/admin/mfa/setup', { method: 'POST', token: enrollmentToken, body: { currentPassword: values.password } });
     $('#mfaSecret').textContent = new URL(setup.data.uri).searchParams.get('secret');
-    $('#mfa').classList.remove('hidden'); status.textContent = 'Hãy xác nhận mã từ ứng dụng xác thực.';
+    login.classList.add('hidden'); $('#totpHint').classList.add('hidden');
+    $('#mfaForm').classList.remove('hidden'); message.textContent = 'Hãy xác nhận mã từ ứng dụng xác thực.';
     $('#loginForm').reset(); return;
   }
   if (data.user?.role !== 'ADMIN') { await signOut(); throw new Error('Hãy dùng tài khoản quản trị.'); }
   event.target.reset(); await openWorkspace();
-}, status);
+}, message);
 $('#mfaForm').onsubmit = event => submitForm(event, async values => {
   await apiRequest('/api/v1/admin/mfa/confirm', { method: 'POST', token: enrollmentToken, body: { code: values.code } });
-  enrollmentToken = null; $('#mfaSecret').textContent = ''; $('#mfa').classList.add('hidden'); event.target.reset();
-  status.textContent = 'Đã bật MFA. Chờ mã mới xuất hiện trong ứng dụng rồi đăng nhập lại bằng email, mật khẩu và mã mới.';
-}, status);
+  enrollmentToken = null; $('#mfaSecret').textContent = ''; login.classList.remove('hidden'); $('#totpHint').classList.remove('hidden'); $('#mfaForm').classList.add('hidden'); event.target.reset();
+  message.textContent = 'Đã bật MFA. Chờ mã mới xuất hiện trong ứng dụng rồi đăng nhập lại bằng email, mật khẩu và mã mới.';
+}, message);
 async function openWorkspace() {
   const me = await apiRequest('/api/v1/me');
   if (me.data.user.role !== 'ADMIN') throw new Error('Tài khoản không có quyền quản trị.');
-  $('#auth').classList.add('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden');
-  await reload();
+  message.textContent = ''; loginScreen.classList.add('hidden'); $('.api-page').classList.remove('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden');
+  await reload().catch(error => { status.textContent = error.message; });
 }
+async function loadFeedback() {
+  const { data } = await apiRequest('/api/care/feedback');
+  $('#feedback').innerHTML = data.map(item => `<article>
+    <strong>${esc(item.email)} · ${esc(item.role)}</strong>
+    <small>${esc(new Date(item.created_at).toLocaleString('vi-VN'))}</small>
+    <p>${esc(item.body)}</p><button data-feedback="${item.id}" data-resolved="${item.resolved}">
+    ${item.resolved ? 'Đã xử lý · Mở lại' : 'Đánh dấu đã xử lý'}</button></article>`).join('') || 'Chưa có phản ánh.';
+}
+$('#feedback').onclick = async event => {
+  const button = event.target.closest('[data-feedback]');
+  if (!button) return;
+  try {
+    await apiRequest('/api/care/feedback/' + button.dataset.feedback, {
+      method: 'PATCH', body: { resolved: button.dataset.resolved === '0' }
+    });
+    await loadFeedback();
+  } catch (error) { status.textContent = error.message; }
+};
 async function reload() {
+  await loadFeedback();
   const [accounts, stores, catalog] = await Promise.all([
     allPages('/api/admin/accounts'), allPages('/api/admin/pharmacies?status=all'), allPages('/api/medicines'),
   ]);
@@ -109,8 +140,8 @@ $('#medicines').onclick = async event => {
   }
 };
 $('#logout').onclick = async () => {
-  try { await signOut(); } catch (error) { status.textContent = error.message; }
-  $('#auth').classList.remove('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden');
+  try { await signOut(); } catch (error) { message.textContent = error.message; }
+  loginScreen.classList.remove('hidden'); $('.api-page').classList.add('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden');
 };
 $('#reload').onclick = () => reload().catch(error => { status.textContent = error.message; });
-if (getSession()?.user?.role === 'ADMIN') openWorkspace().catch(error => { status.textContent = error.message; });
+if (getSession()?.user?.role === 'ADMIN') openWorkspace().catch(error => { message.textContent = error.message; });
