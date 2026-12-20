@@ -11,7 +11,7 @@ test('static order approval and health sharing in the redesigned interface', asy
     setItem(key, value) { values.set(key, String(value)); this[key] = String(value); },
   };
   try {
-    const source = readFileSync(resolve(__dirname, '../../docs/messaging-demo/workflow.js'), 'utf8');
+    const source = readFileSync(resolve(__dirname, '../../tests/fixtures/legacy-order-workflow.js'), 'utf8');
     const flow = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
     localStorage.setItem('smart-pharmacy.demo.profile.v1', JSON.stringify({ email: 'buyer@example.com' }));
     const draft = { id: 'test-order', ownerEmail: 'seller@example.com', customerEmail: 'BUYER@example.com',

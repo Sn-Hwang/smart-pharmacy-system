@@ -1,9 +1,7 @@
-import { apiEnabled } from './api-client.js';
 import { installStyles, escapeHtml as esc, money } from './api-ui.js';
 import { invoiceMarkup } from './invoice-markup.js';
-import { advanceDemoOrder, invoiceData, listDemoOrders, watchDemoOrders } from './order-service.js';
+import { confirmOrder, invoiceData, currentOrders, watchOrders } from './order-service.js';
 
-// The static demo shares orders between customer and pharmacy tabs in this browser.
 export function installCustomerOrders(getEmail) {
   const button = document.querySelector('[data-customer-orders]');
   const dialog = document.querySelector('#customerOrdersDialog');
@@ -11,20 +9,17 @@ export function installCustomerOrders(getEmail) {
   const invoice = dialog.querySelector('[data-customer-invoice]');
   const status = dialog.querySelector('[role=status]');
   const seen = new Set();
-  if (apiEnabled) {
-    installStyles();
-    dialog.querySelector('p').textContent = 'Đơn do nhà thuốc lập';
-    invoice.insertAdjacentHTML('afterend', '<section><h3>Đơn tự đặt · <span id="customerHistoryCount"></span></h3><div id="customerOrderHistory"></div></section>');
-    let shopping;
-    dialog.addEventListener('load-orders', () => {
-      shopping ||= import('./customer-api.js').then(api => { api.setupCustomerOrdering(); return api; });
-      shopping.then(api => api.renderApiHistory()).catch(error => { status.textContent = error.message; });
-    });
-  }
+  installStyles();
+  invoice.insertAdjacentHTML('afterend', '<section><h3>Đơn tự đặt · <span id="customerHistoryCount"></span></h3><div id="customerOrderHistory"></div></section>');
+  let shopping;
+  dialog.addEventListener('load-orders', () => {
+    shopping ||= import('./customer-api.js').then(api => { api.setupCustomerOrdering(); return api; });
+    shopping.then(api => api.renderApiHistory()).catch(error => { status.textContent = error.message; });
+  });
 
   function render() {
     invoice.replaceChildren();
-    const orders = listDemoOrders('customer', getEmail());
+    const orders = currentOrders();
     list.innerHTML = orders.length ? orders.map(order => `<article class="demo-flow-order">
       <h3>${esc(order.pharmacy.name)}</h3><p>${esc(order.id)}</p>
       <p>${order.fulfillment === 'delivery' ? 'Giao tận nơi' : 'Nhận tại nhà thuốc'} · ${esc(order.address || '')}</p>
@@ -40,7 +35,7 @@ export function installCustomerOrders(getEmail) {
     try {
       const email = getEmail();
       if (!email) { if (dialog.open) dialog.close(); button.textContent = 'Đơn & hóa đơn'; return; }
-      const pending = listDemoOrders('customer', email).filter(order => order.state === 'awaiting_customer');
+      const pending = currentOrders().filter(order => order.state === 'awaiting_customer');
       button.textContent = pending.length ? `Đơn chờ xác nhận (${pending.length})` : 'Đơn & hóa đơn';
       if (dialog.open) render();
       if (autoOpen && pending.some(order => !seen.has(order.id)) && !document.querySelector('dialog[open]')) {
@@ -48,14 +43,12 @@ export function installCustomerOrders(getEmail) {
         status.textContent = 'Nhà thuốc vừa gửi đơn để bạn kiểm tra và xác nhận.';
         dialog.showModal(); dialog.dispatchEvent(new Event('load-orders'));
       }
-    } catch { status.textContent = 'Chưa đọc được đơn hàng lưu trên trình duyệt này.'; }
+    } catch { status.textContent = 'Chưa đọc được đơn hàng trên máy chủ.'; }
   }
 
   button.onclick = () => {
     if (!getEmail()) {
-      document.querySelector('[data-profile-status]').textContent = apiEnabled
-        ? 'Hãy đăng nhập để nhận và xác nhận đơn hàng.'
-        : 'Hãy tạo hồ sơ demo có email để nhận và xác nhận đơn hàng.';
+      document.querySelector('[data-profile-status]').textContent = 'Hãy đăng nhập để nhận và xác nhận đơn hàng.';
       document.querySelector('[data-signin]').click(); return;
     }
     try { render(); status.textContent = ''; dialog.showModal(); dialog.dispatchEvent(new Event('load-orders')); }
@@ -67,20 +60,17 @@ export function installCustomerOrders(getEmail) {
     const view = event.target.closest('[data-invoice]');
     try {
       if (confirm) {
-        await advanceDemoOrder(confirm.dataset.confirmOrder, 'customer', getEmail());
+        await confirmOrder(confirm.dataset.confirmOrder);
         render(); refresh(); status.textContent = 'Đã xác nhận. Nhà thuốc có thể phát hành hóa đơn.';
       }
       if (view) {
-        const order = listDemoOrders('customer', getEmail()).find(item => item.id === view.dataset.invoice && item.state === 'issued');
+        const order = currentOrders().find(item => item.id === view.dataset.invoice && item.state === 'issued');
         if (!order) return;
         invoice.innerHTML = invoiceMarkup(invoiceData(order)); invoice.scrollIntoView({ block: 'nearest' });
       }
     } catch (error) { status.textContent = error.message; }
   };
-  watchDemoOrders(() => refresh(true));
-  window.addEventListener('storage', event => {
-    if (event.key === 'smart-pharmacy.demo.profile.v1') refresh(true);
-  });
+  watchOrders(() => refresh(true));
   refresh(true);
   return refresh;
 }

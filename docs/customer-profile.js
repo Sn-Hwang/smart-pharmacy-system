@@ -14,10 +14,7 @@ export function installProfile(onChange) {
   const submit = form.querySelector('[type=submit]');
   const fields = ['name', 'phone', 'address', 'history', 'allergies'];
   let profile = {};
-  form.querySelector('p').remove();
   const notice = form.querySelector('p');
-  notice.textContent = 'Nhà thuốc đã duyệt mà bạn gửi tin nhắn có thể xem tiền sử bệnh và dị ứng đã lưu.';
-  form.querySelector('h2').textContent = 'Tài khoản khách hàng';
   form.querySelector('.detail-actions').insertAdjacentHTML('beforebegin', `
     <label>Mật khẩu<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
     <p role="alert"></p>`);

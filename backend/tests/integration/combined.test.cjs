@@ -168,6 +168,13 @@ test('shared MySQL workflow and permissions across all three backend packages', 
     await t.test('web config is same-origin and all workspace scripts are served', async () => {
       const config = await request(app).get('/runtime-config.js').expect(200); assert.match(config.text, /apiBaseUrl: ""/);
       for (const file of ['/', '/pharmacy/', '/admin/', '/api-client.js', '/pharmacy/backend-app.js', '/admin/backend-app.js']) await request(app).get(file).expect(200);
+      for (const page of ['/', '/admin/', '/pharmacy/']) {
+        const html = await request(app).get(page).expect(200);
+        assert.doesNotMatch(html.text, /admin123|test1234|tài khoản demo|hồ sơ demo|đơn demo/i);
+      }
+      for (const path of ['/messaging-demo/', '/test-accounts.js', '/add-pharmacy.html', '/checkout.js']) {
+        await request(app).get(path).expect(404);
+      }
       await request(app).get('/api/health').expect(200);
       await request(app).get('/api/medicines').set('Origin', 'https://untrusted.example').expect(403);
     });

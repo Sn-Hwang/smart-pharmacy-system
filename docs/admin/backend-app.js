@@ -9,7 +9,7 @@ loginScreen.querySelector('#adminPassword').name = 'password';
 login.querySelector('button').insertAdjacentHTML('beforebegin', `
   <label>Mã xác thực<input name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
     placeholder="Mã 6 chữ số" autocomplete="one-time-code" aria-describedby="totpHint"></label>`);
-loginScreen.querySelector('.demo-note').outerHTML = `
+login.insertAdjacentHTML('afterend', `
   <p class="demo-note" id="totpHint">Lần đầu đăng nhập, để trống mã xác thực để thiết lập MFA.</p>
   <form id="mfaForm" class="hidden">
     <h2>Thiết lập ứng dụng xác thực</h2>
@@ -17,7 +17,7 @@ loginScreen.querySelector('.demo-note').outerHTML = `
     <code id="mfaSecret"></code>
     <label>Mã xác thực<input name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label>
     <button class="button primary full" type="submit">Xác nhận MFA</button>
-  </form>`;
+  </form>`);
 document.body.innerHTML = `<main class="api-page hidden">
 <header><div><a href="../index.html">← Trang khách hàng</a><h1>Quản trị hệ thống</h1></div><button id="logout" class="hidden">Đăng xuất</button></header>
 <p id="status" role="status"></p>
